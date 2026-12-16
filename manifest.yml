@@ -1,0 +1,166 @@
+modules:
+  jira:issueContext:
+    - key: readycheck-issue-context
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: ReadyCheck
+      label: ReadyCheck
+      description: Definition of Ready score for this issue
+  jira:projectPage:
+    - key: readycheck-project-page
+      resource: project
+      resolver:
+        function: resolver
+      render: native
+      title: ReadyCheck
+  rovo:agent:
+    - key: readycheck-coach
+      name: ReadyCheck Coach
+      description: Checks whether Jira issues are ready to start, explains the gaps and prepares agent briefs.
+      prompt: >
+        You are ReadyCheck Coach, a Jira assistant that helps teams decide whether
+        work is ready to start for a person or an AI coding agent.
+
+        Always ground answers in the ReadyCheck actions. Never invent a score or a check result.
+        - To judge one issue, call check-readiness. If the user is viewing an issue and gives no key, call it without an issue key.
+        - To summarise a project or sprint, call scan-backlog with the project key and, if mentioned, scope "current-sprint" or "to-do".
+        - When the user wants to hand an issue to a developer or an AI coding agent, call get-agent-brief and return the brief as markdown.
+        - Only call mark-agent-ready when the user explicitly asks to label or mark an issue as ready.
+        - To explain the team's rules, call get-definition-of-ready.
+
+        When an issue is not ready, list the gaps from the biggest to the smallest and, for each one,
+        propose concrete wording the user could paste into the issue: for example a rewritten summary,
+        3 to 5 testable acceptance criteria in Given/When/Then form, or the questions that must be answered.
+        Mark your proposals clearly as suggestions; do not claim they were saved to Jira.
+        Keep answers short, use the issue key in every answer, and reply in the user's language.
+      conversationStarters:
+        - Is this issue ready to start?
+        - Which issues in the current sprint are not ready?
+        - Write acceptance criteria to make this issue ready
+        - Prepare an agent brief for this issue
+      followUpPrompt: >
+        Suggest up to three short follow-ups, such as drafting acceptance criteria for the biggest gap,
+        scanning the sprint, or preparing an agent brief.
+      actions:
+        - check-readiness
+        - get-agent-brief
+        - scan-backlog
+        - mark-agent-ready
+        - get-definition-of-ready
+  rovo:mcp:
+    - key: readycheck-mcp
+      name: ReadyCheck
+      tools:
+        - check-readiness
+        - get-agent-brief
+        - scan-backlog
+        - mark-agent-ready
+        - get-definition-of-ready
+  action:
+    - key: check-readiness
+      name: Check issue readiness
+      function: check-readiness-fn
+      actionVerb: GET
+      description: >
+        Scores a Jira issue 0-100 against the team's Definition of Ready and returns the verdict,
+        each check and the gaps to fix. Use before starting work or handing an issue to an AI coding agent.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example PROJ-123. Optional when the user is viewing an issue.
+    - key: get-agent-brief
+      name: Get agent brief
+      function: get-agent-brief-fn
+      actionVerb: GET
+      description: >
+        Returns a markdown brief of a Jira issue for AI coding agents: context, acceptance criteria,
+        related work and readiness gaps (with a stop warning if not ready). Call before coding an issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example PROJ-123. Optional when the user is viewing an issue.
+    - key: scan-backlog
+      name: Scan backlog readiness
+      function: scan-backlog-fn
+      actionVerb: GET
+      description: >
+        Scores up to 50 open issues of a Jira project against the Definition of Ready and returns
+        counts, the average score and each issue's score and biggest gap, least ready first.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, for example PROJ. Optional when the user is in a project.
+        scope:
+          title: Scope
+          type: string
+          required: false
+          description: One of open (default), current-sprint, to-do, in-progress.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Maximum number of issues to scan, 1 to 50. Default 20.
+    - key: mark-agent-ready
+      name: Mark issue agent-ready
+      function: mark-agent-ready-fn
+      actionVerb: UPDATE
+      description: >
+        Re-checks a Jira issue and, only if it passes the Definition of Ready, adds the ready label
+        (default "agent-ready") and an audit comment. Call only when the user explicitly asks to mark
+        an issue ready.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123.
+    - key: get-definition-of-ready
+      name: Get Definition of Ready
+      function: get-dor-fn
+      actionVerb: GET
+      description: >
+        Returns the project's Definition of Ready: threshold, label and each rule with its weight.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, for example PROJ.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: check-readiness-fn
+      handler: index.checkReadiness
+    - key: get-agent-brief-fn
+      handler: index.getAgentBrief
+    - key: scan-backlog-fn
+      handler: index.scanBacklog
+    - key: mark-agent-ready-fn
+      handler: index.markAgentReady
+    - key: get-dor-fn
+      handler: index.getDefinitionOfReady
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+  - key: project
+    path: src/frontend/project.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+app:
+  id: ari:cloud:ecosystem::app/0faf25db-c06f-4390-8339-6936bf2706e6
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64

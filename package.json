@@ -1,0 +1,25 @@
+{
+  "name": "readycheck",
+  "version": "1.0.0",
+  "description": "ReadyCheck: Definition of Ready for Jira, shared by people, Rovo and AI coding agents (Forge app with Rovo agent and MCP server).",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check:build": "esbuild src/index.js --bundle --platform=node --outfile=/tmp/readycheck-build/index.js --log-level=warning",
+    "seed": "node scripts/seed-demo.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.33",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}
