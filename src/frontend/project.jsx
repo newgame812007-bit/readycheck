@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Lozenge, ProgressBar, SectionMessage,
-  Spinner, Stack, Text, Textfield, Label, xcss,
+  Spinner, Stack, Text, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -98,6 +98,17 @@ function BacklogResult({ d }) {
   );
 }
 
+function Stepper({ label, value, step, min, max, onChange }) {
+  const clamp = (v) => Math.max(min, Math.min(max, v));
+  return (
+    <Inline space="space.100" alignBlock="center">
+      <Text>{`${label}: ${value}`}</Text>
+      <Button spacing="compact" onClick={() => onChange(clamp(value - step))}>{`-${step}`}</Button>
+      <Button spacing="compact" onClick={() => onChange(clamp(value + step))}>{`+${step}`}</Button>
+    </Inline>
+  );
+}
+
 function Settings() {
   const [state, setState] = useState({ loading: true });
   const [cfg, setCfg] = useState(null);
@@ -119,50 +130,33 @@ function Settings() {
     const res = await invoke('resetConfig');
     if (res && res.ok) { setCfg(res.data); setMsg({ appearance: 'information', text: 'Reset to defaults.' }); } else setMsg({ appearance: 'error', text: (res && res.error) || 'Reset failed.' });
   };
-  const num = (fn) => (e) => fn(Number(e.target.value));
 
   return (
     <Stack space="space.200">
       <Text>These rules decide when an issue is ready for a person or an AI coding agent. Weights are relative. Gate rules block Ready whatever the score. Only project admins can save.</Text>
       {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
-      <Inline space="space.300" shouldWrap>
-        <Stack space="space.050">
-          <Label labelFor="threshold">Ready threshold (0-100)</Label>
-          <Textfield id="threshold" type="number" value={String(cfg.threshold)} onChange={num((v) => setCfg({ ...cfg, threshold: v }))} />
+      <Box xcss={card}>
+        <Stack space="space.100">
+          <Stepper label="Ready threshold" value={cfg.threshold} step={5} min={0} max={100} onChange={(v) => setCfg({ ...cfg, threshold: v })} />
+          <Text>{`Label added when an issue is marked ready: ${cfg.readyLabel}`}</Text>
         </Stack>
-        <Stack space="space.050">
-          <Label labelFor="label">Label added when ready</Label>
-          <Textfield id="label" value={cfg.readyLabel} onChange={(e) => setCfg({ ...cfg, readyLabel: e.target.value.trim() })} />
-        </Stack>
-      </Inline>
+      </Box>
       {Object.entries(cfg.rules).map(([id, rule]) => (
         <Box key={id} xcss={card}>
           <Stack space="space.100">
             <Inline space="space.100" alignBlock="center">
-              <Text weight="semibold">{state.meta[id].title}</Text>
+              <Heading size="xsmall">{(state.meta[id] && state.meta[id].title) || id}</Heading>
               <Lozenge appearance={rule.enabled ? 'success' : 'default'}>{rule.enabled ? 'On' : 'Off'}</Lozenge>
-              {rule.gate && rule.enabled && <Lozenge appearance="moved">Gate</Lozenge>}
+              {rule.gate && rule.enabled ? <Lozenge appearance="moved">Gate</Lozenge> : null}
             </Inline>
-            <Text size="small">{state.meta[id].fix}</Text>
-            <Inline space="space.200" alignBlock="end" shouldWrap>
+            <Text size="small">{(state.meta[id] && state.meta[id].fix) || ''}</Text>
+            <Inline space="space.200" alignBlock="center" shouldWrap>
               <Button onClick={() => setRule(id, { enabled: !rule.enabled })}>{rule.enabled ? 'Turn off' : 'Turn on'}</Button>
-              {'gate' in rule && <Button onClick={() => setRule(id, { gate: !rule.gate })}>{rule.gate ? 'Make soft' : 'Make gate'}</Button>}
-              <Stack space="space.025">
-                <Label labelFor={`w-${id}`}>Weight</Label>
-                <Textfield id={`w-${id}`} type="number" value={String(rule.weight)} onChange={num((v) => setRule(id, { weight: v }))} />
-              </Stack>
-              {'minWords' in rule && (
-                <Stack space="space.025"><Label labelFor={`m-${id}`}>Min words</Label>
-                  <Textfield id={`m-${id}`} type="number" value={String(rule.minWords)} onChange={num((v) => setRule(id, { minWords: v }))} /></Stack>
-              )}
-              {'minItems' in rule && (
-                <Stack space="space.025"><Label labelFor={`i-${id}`}>Min criteria</Label>
-                  <Textfield id={`i-${id}`} type="number" value={String(rule.minItems)} onChange={num((v) => setRule(id, { minItems: v }))} /></Stack>
-              )}
-              {'maxPoints' in rule && (
-                <Stack space="space.025"><Label labelFor={`p-${id}`}>Max points</Label>
-                  <Textfield id={`p-${id}`} type="number" value={String(rule.maxPoints)} onChange={num((v) => setRule(id, { maxPoints: v }))} /></Stack>
-              )}
+              {typeof rule.gate === 'boolean' ? <Button onClick={() => setRule(id, { gate: !rule.gate })}>{rule.gate ? 'Make soft' : 'Make gate'}</Button> : null}
+              <Stepper label="Weight" value={rule.weight} step={5} min={0} max={100} onChange={(v) => setRule(id, { weight: v })} />
+              {typeof rule.minWords === 'number' ? <Stepper label="Min words" value={rule.minWords} step={5} min={0} max={500} onChange={(v) => setRule(id, { minWords: v })} /> : null}
+              {typeof rule.minItems === 'number' ? <Stepper label="Min criteria" value={rule.minItems} step={1} min={1} max={20} onChange={(v) => setRule(id, { minItems: v })} /> : null}
+              {typeof rule.maxPoints === 'number' ? <Stepper label="Max points" value={rule.maxPoints} step={1} min={1} max={100} onChange={(v) => setRule(id, { maxPoints: v })} /> : null}
             </Inline>
           </Stack>
         </Box>
