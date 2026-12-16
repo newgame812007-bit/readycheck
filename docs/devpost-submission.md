@@ -16,7 +16,7 @@ ReadyCheck scores each Jira issue 0–100 against the team's Definition of Ready
 
 The same deterministic engine powers four surfaces:
 - **Issue panel** — score, verdict, each check with a concrete fix, an "Agent brief" preview and a "Mark agent-ready" button that only works when the issue passes (it adds a label and an audit comment).
-- **Project page** — backlog readiness with a donut chart and a sortable table, least ready first, for all open issues or the current sprint; plus a settings tab where project admins tune rules, weights, gates and the threshold.
+- **Project page** — backlog readiness with summary stats, progress bars and a sortable table, least ready first, for all open issues or the current sprint; plus a settings tab where project admins tune rules, weights, gates and the threshold.
 - **Rovo agent "ReadyCheck Coach"** — answers "Which sprint issues aren't ready?" and drafts the missing pieces (a sharper summary, Given/When/Then criteria), always grounded in ReadyCheck actions.
 - **MCP server** — the same five tools (`check-readiness`, `get-agent-brief`, `scan-backlog`, `mark-agent-ready`, `get-definition-of-ready`) for Claude Code, Cursor or any MCP client. `get-agent-brief` returns a markdown brief with context, an acceptance-criteria checklist and related work; when the ticket isn't ready it starts with **"Stop before coding"**, so the agent asks instead of guessing. An open-source `SKILL.md` teaches coding agents to check readiness before every ticket.
 
@@ -25,7 +25,7 @@ The same deterministic engine powers four surfaces:
 - `rovo:agent` + five `action` modules; the same action keys are exposed through a `rovo:mcp` module.
 - A pure rule engine (no LLM) over Jira REST v3 data: Atlassian Document Format is converted to structured text so headings, lists and task items can be read reliably. Determinism matters: a go/no-go gate for agents must give the same answer every time.
 - Security: every read is checked against the calling user's own Jira permissions (bulk permission check), writes need Edit + Comment permissions, settings need project admin; identity comes from the Forge context, never from tool inputs; JQL scopes are a fixed list.
-- 39 unit tests (node:test) cover the engine, ADF parsing, permission enforcement, the service layer and the handlers.
+- 40 unit tests (node:test) cover the engine, ADF parsing, permission enforcement, the service layer and the handlers.
 
 ## Challenges
 - External MCP calls may not carry a user token, so ReadyCheck checks the user's permissions first with their own token and falls back to an app-token bulk permission check for the same account — and denies on any failure.
@@ -47,12 +47,12 @@ forge, jira, rovo, mcp, ui-kit, javascript, node.js
 ReadyCheck is a Forge app (manifest + Forge functions) that integrates with Jira (issueContext and projectPage modules, Jira REST API) and Rovo (`rovo:agent`, `action` modules and a `rovo:mcp` module exposing the actions as MCP tools).
 
 ## Bonus prize materials
-- **Best app with Atlassian MCP:** `rovo:mcp` module `readycheck-mcp` exposing 5 tools; endpoint `https://mcp.atlassian.com/forge/<appId>`; open-source skill file `skills/readycheck/SKILL.md`; demo at 2:25 in the video shows Claude Code stopping on an unready ticket and starting on a ready one.
-- **Best Agents:** `rovo:agent` "ReadyCheck Coach" with 5 `action` modules that other agents can reuse; demo at 1:30.
+- **Best app with Atlassian MCP:** `rovo:mcp` module `readycheck-mcp` exposing 5 tools; endpoint `https://mcp.atlassian.com/forge/0faf25db-c06f-4390-8339-6936bf2706e6`; open-source skill file `skills/readycheck/SKILL.md`; the video shows the exact `get-agent-brief` output for an unready ticket (0:54, "Stop before coding") and for a ready one (1:37), and the MCP tool set at 1:47.
+- **Best Agents:** `rovo:agent` "ReadyCheck Coach" with 5 `action` modules that other agents can reuse; demo at 1:06 (agent grounds its answer in the check, then drafts the missing summary and Given/When/Then criteria).
 
 ## Testing instructions
 1. Install with the installation link on a Jira Cloud site with Rovo enabled.
-2. Optional demo data: `npm run seed` (see README) creates 7 issues of varying readiness.
+2. Optional demo data: `node scripts/seed-demo.mjs` (see README) creates 7 issues of varying readiness.
 3. Open a project → Apps → ReadyCheck; open any issue → ReadyCheck panel in the right-hand context area.
 4. Rovo chat → Agents → ReadyCheck Coach.
-5. MCP: an admin enables the tools in admin.atlassian.com → Apps → Sites → Connected apps → ReadyCheck; then `claude mcp add --transport http readycheck https://mcp.atlassian.com/forge/<appId>`.
+5. MCP: an admin enables the tools in admin.atlassian.com → Apps → Sites → Connected apps → ReadyCheck; then `claude mcp add --transport http readycheck https://mcp.atlassian.com/forge/0faf25db-c06f-4390-8339-6936bf2706e6`.
