@@ -43,7 +43,8 @@ export function buildAgentBrief(issue, result) {
   }
 
   out.push('## Context');
-  out.push(issue.descriptionText ? issue.descriptionText : '_No description._');
+  const context = result.acceptanceCriteria.length ? withoutCriteriaSection(issue.descriptionText) : issue.descriptionText;
+  out.push(context ? context : '_No description._');
   out.push('');
 
   out.push('## Acceptance criteria (definition of done for this change)');
@@ -80,4 +81,17 @@ export function readyCommentLines(result, label) {
     `Acceptance criteria found: ${result.acceptanceCriteria.length}.`,
     'Coding agents can fetch the brief with the ReadyCheck MCP tool "get-agent-brief".',
   ];
+}
+
+// The criteria are listed once as a checklist below, so drop their section
+// from the context to avoid repeating them.
+function withoutCriteriaSection(text) {
+  const out = [];
+  let skipping = false;
+  for (const line of (text || '').split('\n')) {
+    if (/^\s*(#{1,6}\s*)?acceptance criteria\s*:?\s*$/i.test(line)) { skipping = true; continue; }
+    if (skipping && /^\s*#{1,6}\s/.test(line)) skipping = false;
+    if (!skipping) out.push(line);
+  }
+  return out.join('\n').trim();
 }

@@ -34,3 +34,11 @@ test('report lists gaps biggest first', () => {
   assert.match(r, /🔴 FIN-42 — Not ready/);
   assert.match(r, /1\. Testable acceptance criteria/);
 });
+
+test('brief context does not repeat the acceptance criteria section', () => {
+  const { issue, result } = make();
+  const b = buildAgentBrief(issue, result);
+  const context = b.slice(b.indexOf('## Context'), b.indexOf('## Acceptance criteria (definition'));
+  assert.doesNotMatch(context, /acceptance criteria/i);
+  assert.ok(context.trim().length > 0);
+});
