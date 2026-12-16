@@ -115,11 +115,12 @@ function Settings() {
   const [msg, setMsg] = useState(null);
   useEffect(() => {
     invoke('getConfig').then((res) => {
-      if (res && res.ok) { setState({ meta: res.data.meta }); setCfg(res.data.config); } else setState({ error: (res && res.error) || 'Unexpected error.' });
+      if (res && res.ok) { setCfg(res.data.config); setState({ meta: res.data.meta }); } else setState({ error: (res && res.error) || 'Unexpected error.' });
     });
   }, []);
-  if (state.loading) return <Spinner label="Loading settings" />;
   if (state.error) return <SectionMessage appearance="error"><Text>{state.error}</Text></SectionMessage>;
+  // The two state updates above are not always batched, so wait for both.
+  if (state.loading || !cfg || !state.meta) return <Spinner label="Loading settings" />;
 
   const setRule = (id, patch) => setCfg({ ...cfg, rules: { ...cfg.rules, [id]: { ...cfg.rules[id], ...patch } } });
   const save = async () => {
